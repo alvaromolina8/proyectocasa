@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Casa — Entrar</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icono.svg" type="image/svg+xml" />
+    <style>
+      :root { color-scheme: light dark; font-family: "Segoe UI", system-ui, sans-serif; }
+      body { display: grid; min-height: 100vh; margin: 0; place-items: center; background: light-dark(#f5f6f8, #171b20); color: light-dark(#252b36, #e7e9ec); }
+      form { display: grid; width: min(320px, calc(100vw - 40px)); gap: 12px; }
+      img { width: 48px; }
+      h1 { margin: 6px 0 0; font-size: 24px; }
+      p { margin: 0; font-size: 14px; line-height: 1.5; opacity: .75; }
+      input, button { box-sizing: border-box; width: 100%; padding: 13px; border-radius: 10px; font: inherit; font-size: 16px; }
+      input { border: 1px solid light-dark(#d5d9df, #414954); background: light-dark(#fff, #20252b); color: inherit; }
+      button { border: 0; background: #2c8059; color: #fff; font-weight: 600; }
+      #error { min-height: 1.5em; color: light-dark(#b3423a, #f0a29b); opacity: 1; }
+    </style>
+  </head>
+  <body>
+    <form>
+      <img src="./icono.svg" alt="" />
+      <h1>Tu casa</h1>
+      <p>La clave aparece en la sección Red del panel, abierto en el ordenador de casa.</p>
+      <label for="clave">Clave</label>
+      <input id="clave" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required autofocus />
+      <button>Entrar</button>
+      <p id="error" role="alert"></p>
+    </form>
+    <script>
+      document.querySelector("form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const error = document.querySelector("#error");
+        error.textContent = "";
+        try {
+          const response = await fetch("/api/entrar", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ clave: document.querySelector("#clave").value }),
+          });
+          if (response.ok) location.replace("/");
+          else error.textContent = (await response.json()).error;
+        } catch {
+          error.textContent = "No hay conexión con el ordenador de casa.";
+        }
+      });
+    </script>
+  </body>
+</html>

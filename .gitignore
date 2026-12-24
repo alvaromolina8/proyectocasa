@@ -20,3 +20,7 @@ homeassistant/config/*
 !homeassistant/config/scenes.yaml
 !homeassistant/config/themes/
 !homeassistant/config/dashboards/
+
+# Dispositivos vistos en la red de casa
+red/datos/
+__pycache__/
