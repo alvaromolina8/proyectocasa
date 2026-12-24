@@ -6,17 +6,23 @@
     <title>Casa — Entrar</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icono.svg" type="image/svg+xml" />
+    <script src="./entrar.js" defer></script>
     <style>
-      :root { color-scheme: light dark; font-family: "Segoe UI", system-ui, sans-serif; }
-      body { display: grid; min-height: 100vh; margin: 0; place-items: center; background: light-dark(#f5f6f8, #171b20); color: light-dark(#252b36, #e7e9ec); }
-      form { display: grid; width: min(320px, calc(100vw - 40px)); gap: 12px; }
+      :root { color-scheme: dark; font-family: "Bahnschrift", "DIN Alternate", "Roboto Condensed", "Segoe UI", system-ui, sans-serif; }
+      body { display: grid; min-height: 100vh; margin: 0; place-items: center; background: linear-gradient(rgb(64 120 255 / 7%) 1px, transparent 1px) 0 0 / 44px 44px, linear-gradient(90deg, rgb(64 120 255 / 7%) 1px, transparent 1px) 0 0 / 44px 44px, radial-gradient(700px 480px at 50% 0, rgb(43 124 255 / 38%), transparent 70%) #050a18; color: #e2ecff; }
+      form { display: grid; box-sizing: border-box; width: min(360px, calc(100vw - 32px)); gap: 13px; padding: 26px 24px; border: 1px solid #1e3368; border-radius: 4px; background: linear-gradient(#45d6ff, #45d6ff) 0 0 / 18px 2px no-repeat, linear-gradient(#45d6ff, #45d6ff) 0 0 / 2px 18px no-repeat, linear-gradient(#45d6ff, #45d6ff) 100% 100% / 18px 2px no-repeat, linear-gradient(#45d6ff, #45d6ff) 100% 100% / 2px 18px no-repeat #0c1632; box-shadow: 0 0 50px rgb(43 124 255 / 30%); animation: enter .6s cubic-bezier(.2, .8, .2, 1); }
       img { width: 48px; }
-      h1 { margin: 6px 0 0; font-size: 24px; }
-      p { margin: 0; font-size: 14px; line-height: 1.5; opacity: .75; }
-      input, button { box-sizing: border-box; width: 100%; padding: 13px; border-radius: 10px; font: inherit; font-size: 16px; }
-      input { border: 1px solid light-dark(#d5d9df, #414954); background: light-dark(#fff, #20252b); color: inherit; }
-      button { border: 0; background: #2c8059; color: #fff; font-weight: 600; }
-      #error { min-height: 1.5em; color: light-dark(#b3423a, #f0a29b); opacity: 1; }
+      h1 { margin: 6px 0 0; font-size: 27px; }
+      p { margin: 0; color: #92a7d1; font-size: 14px; line-height: 1.5; }
+      input, button { box-sizing: border-box; width: 100%; padding: 13px; border-radius: 3px; font: inherit; font-size: 16px; transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease; }
+      input { border: 1px solid #2a3f75; background: #050a18; color: inherit; }
+      input:focus { border-color: #45d6ff; outline: none; box-shadow: 0 0 0 1px #45d6ff, 0 0 18px rgb(43 124 255 / 45%); }
+      button { border: 0; background: #1f66ff; color: #fff; font-weight: 600; cursor: pointer; }
+      button:hover, button:focus-visible { box-shadow: 0 0 22px rgb(43 124 255 / 65%); }
+      button:focus-visible { outline: 2px solid #45d6ff; outline-offset: 2px; }
+      #error { min-height: 1.5em; color: #ff9ac9; }
+      @keyframes enter { from { transform: translateY(20px); opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { form { animation: none; } }
     </style>
   </head>
   <body>
@@ -29,23 +35,5 @@
       <button>Entrar</button>
       <p id="error" role="alert"></p>
     </form>
-    <script>
-      document.querySelector("form").addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const error = document.querySelector("#error");
-        error.textContent = "";
-        try {
-          const response = await fetch("/api/entrar", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ clave: document.querySelector("#clave").value }),
-          });
-          if (response.ok) location.replace("/");
-          else error.textContent = (await response.json()).error;
-        } catch {
-          error.textContent = "No hay conexión con el ordenador de casa.";
-        }
-      });
-    </script>
   </body>
 </html>

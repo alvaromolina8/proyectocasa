@@ -96,7 +96,7 @@ configuración.
 
 ```bash
 cp .env.example .env
-nano .env                        # revisa TZ y FRIGATE_MEDIA
+nano .env                        # revisa TZ y FRIGATE_MEDIA, y pon las contraseñas
 
 # Crea el usuario de MQTT (elige una contraseña y apúntala)
 docker run -it --rm -v ./mosquitto/config:/mosquitto/config \
@@ -118,9 +118,11 @@ Primero la comercial, que es la que da resultado inmediato:
 
 1. Móntala, actívale "Cuenta de cámara" en la app de Tapo, reserva su IP.
 2. Descomenta el bloque `entrada` en `frigate/config/config.yml`, tanto en
-   `go2rtc:` como en `cameras:`, y rellena IP y credenciales.
-3. Pon también el host y la contraseña MQTT en ese archivo (ojo: ahí va la
-   **IP del servidor**, no `mosquitto` — Frigate está en otra red de Docker).
+   `go2rtc:` como en `cameras:`, y rellena IP y usuario.
+3. Pon también el host MQTT en ese archivo (ojo: ahí va la **IP del servidor**,
+   no `mosquitto` — Frigate está en otra red de Docker). Las contraseñas van en
+   `.env` (`FRIGATE_MQTT_PASSWORD` y `FRIGATE_RTSP_PASSWORD`), nunca en ese
+   archivo: se sube a GitHub y el repositorio es público.
 4. `docker compose --profile camaras up -d`
 5. La contraseña de admin de Frigate sale en los logs la primera vez:
    `docker compose logs frigate | grep -i password`
@@ -150,7 +152,7 @@ docker compose --profile voz up -d
 
 La primera vez tarda: se descarga el modelo de Whisper (~150 MB) y la voz de
 Piper. En HA, **Ajustes → Dispositivos → Añadir integración → Wyoming**, y
-añade tres veces apuntando a `<ip-servidor>` puertos `10300`, `10200` y
+añade tres veces apuntando a `127.0.0.1` puertos `10300`, `10200` y
 `10400`.
 
 Luego en **Ajustes → Voz** crea una canalización: Whisper para escuchar,
@@ -172,11 +174,11 @@ móvil, a la tablet y al navegador del PC. No hay que programar nada.
 
 #### Prototipo web local
 
-Hay una primera versión de una interfaz web independiente en `frontend/`. La
-sección **Red** muestra datos reales de tu red de casa; las luces, cámaras,
+Hay una primera versión de una interfaz web independiente en `frontend/`. Las
+secciones **Red** y **Archivos** son reales; las luces, cámaras,
 sensores y consumos siguen siendo simulados hasta conectarlos a Home Assistant.
 
-Necesita Python 3.10 o posterior, sin instalar nada más. Desde la carpeta del
+Necesita Python 3.12 o posterior, sin instalar nada más. Desde la carpeta del
 proyecto, en PowerShell:
 
 ```powershell
@@ -204,9 +206,22 @@ que pasan cinco minutos sin responder.
 
 Si el móvil no conecta: comprueba que está en la misma wifi (no en la de
 invitados) y que el cortafuegos de Windows permite Python. La lista y la clave se
-guardan en `red/datos/`, fuera de git; para cambiar la clave, borra
+guardan en `red/datos/`, fuera de git. El servidor solo contesta a equipos de tu
+misma red; para cambiar la clave, borra
 `red/datos/acceso.json` y reinicia. La conexión va sin cifrar: úsala solo en
 casa y no abras el puerto en el router (para entrar desde fuera, ver *Fase 6*).
+
+**Archivos** es una nube propia para pasar cosas entre tus equipos: subir,
+descargar, ver, renombrar, mover y borrar. Desde otro ordenador se abre igual que
+desde el móvil. Lo que subes queda en `nube/archivos/`, así que también puedes
+dejar cosas ahí con el Explorador de Windows. Nunca se sustituye un archivo que
+ya existe, y lo borrado va a la papelera hasta que la vacías.
+
+- Para guardarlo en otro sitio: `py red/servidor.py --lan --nube E:\MiNube`.
+- El panel solo alcanza esa carpeta, no el resto del disco.
+- `nube/` queda fuera de git. No es una copia de seguridad: si falla el disco, se
+  pierde lo que solo esté ahí.
+- Quien tenga la clave ve todos los archivos.
 
 Pruebas: `py -m unittest discover red`
 

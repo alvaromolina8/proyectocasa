@@ -1,6 +1,6 @@
-"""Servidor local del panel de casa: sirve frontend/ y vigila la red doméstica.
+"""Servidor local del panel: sirve frontend/, vigila la red y guarda archivos.
 
-Solo usa la biblioteca estándar de Python 3.10+.
+Solo usa la biblioteca estándar de Python 3.12+.
 
     py red/servidor.py            solo accesible desde este ordenador
     py red/servidor.py --lan      accesible también desde el móvil (pide clave)
@@ -12,6 +12,7 @@ import ctypes
 import http.client
 import ipaddress
 import json
+import os
 import re
 import secrets
 import socket
@@ -23,7 +24,9 @@ import time
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
+
+from nube import Nube
 
 RAIZ = Path(__file__).resolve().parent.parent
 FRONTEND = RAIZ / "frontend"
@@ -405,11 +408,67 @@ class Acceso:
         return bool(m) and secrets.compare_digest(m[1].encode(), self.sesion.encode())
 
 
-class Peticion(SimpleHTTPRequestHandler):
-    PUBLICOS = {"/entrar.html", "/manifest.webmanifest", "/icono.svg"}
+# Lo que el navegador puede abrir sin riesgo. El resto (HTML, SVG...) podría
+# llevar código que actuara en nombre del panel, así que solo se descarga.
+VISIBLES = {
+    ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif",
+    ".webp": "image/webp", ".avif": "image/avif", ".mp4": "video/mp4", ".m4v": "video/mp4",
+    ".webm": "video/webm", ".mov": "video/quicktime", ".mp3": "audio/mpeg", ".m4a": "audio/mp4",
+    ".ogg": "audio/ogg", ".wav": "audio/wav", ".flac": "audio/flac", ".pdf": "application/pdf",
+    ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8",
+    ".log": "text/plain; charset=utf-8", ".csv": "text/plain; charset=utf-8",
+}
 
-    def __init__(self, *args, red, acceso, **kwargs):
+
+def leer_rango(cabecera, total):
+    """Primer y último byte de «Range: bytes=...», o None si se pide entero."""
+    m = re.fullmatch(r"bytes=(\d*)-(\d*)", cabecera or "")
+    if not m or not (m[1] or m[2]):
+        return None
+    if m[1]:
+        inicio, fin = int(m[1]), min(int(m[2]) if m[2] else total - 1, total - 1)
+    else:
+        inicio, fin = max(0, total - int(m[2])), total - 1
+    if inicio > fin:
+        raise ValueError
+    return inicio, fin
+
+
+def es_de_casa(cliente, mi_ip, router):
+    """Solo admite equipos de la misma red local.
+
+    Si alguien abriera el puerto en el router, las visitas de Internet llegarían
+    con una IP pública o con la del propio router: se rechazan las dos.
+    """
+    if cliente == "127.0.0.1":
+        return True
+    red = ipaddress.ip_network(f"{mi_ip}/24", strict=False)
+    return red.is_private and ipaddress.ip_address(cliente) in red and cliente != router
+
+
+class ServidorDeCasa(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, *args, router=None, **kwargs):
+        self.router = router
+        super().__init__(*args, **kwargs)
+
+    def verify_request(self, peticion, cliente):
+        return es_de_casa(cliente[0], peticion.getsockname()[0], self.router)
+
+    def handle_error(self, peticion, cliente):
+        # Cancelar una descarga o cerrar la pestaña no es un fallo del servidor.
+        if not isinstance(sys.exception(), (ConnectionError, TimeoutError)):
+            super().handle_error(peticion, cliente)
+
+
+class Peticion(SimpleHTTPRequestHandler):
+    timeout = 15  # corta las conexiones que se quedan abiertas sin decir nada
+    PUBLICOS = {"/entrar.html", "/entrar.js", "/manifest.webmanifest", "/icono.svg"}
+
+    def __init__(self, *args, red, acceso, nube, **kwargs):
         self.red = red
+        self.nube = nube
         self.acceso = acceso
         super().__init__(*args, directory=str(FRONTEND), **kwargs)
 
@@ -420,6 +479,10 @@ class Peticion(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", (
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"))
         super().end_headers()
 
     def _es_local(self):
@@ -453,17 +516,115 @@ class Peticion(SimpleHTTPRequestHandler):
             if self._es_local():  # la clave solo se enseña en este ordenador
                 resumen["movil"] = {"url": self.acceso.url, "clave": self.acceso.clave}
             return self._json(resumen)
+        url = urlsplit(self.path)
+        if url.path.startswith("/api/archivos"):
+            return self._leer_archivos(url)
         super().do_GET()
+
+    def _leer_archivos(self, url):
+        datos = {clave: valores[0] for clave, valores in parse_qs(url.query).items()}
+        ruta = datos.get("ruta", "")
+        try:
+            if url.path == "/api/archivos":
+                self._json(self.nube.listar(ruta))
+            elif url.path == "/api/archivos/carpetas":
+                self._json({"carpetas": self.nube.carpetas()})
+            elif url.path == "/api/archivos/papelera":
+                self._json({"elementos": self.nube.ver_papelera()})
+            elif url.path == "/api/archivos/contenido":
+                self._enviar_archivo(self.nube.archivo(ruta), "ver" in datos)
+            else:
+                self._json({"error": "No existe."}, 404)
+        except ValueError as e:
+            self._json({"error": str(e)}, 400)
+        except FileNotFoundError:
+            self._json({"error": "Ya no existe."}, 404)
+        except PermissionError:
+            self._json({"error": "Otro programa está usando ese archivo."}, 409)
+
+    def _enviar_archivo(self, ruta, ver):
+        tipo = VISIBLES.get(ruta.suffix.lower()) if ver else None
+        with open(ruta, "rb") as f:
+            total = os.fstat(f.fileno()).st_size
+            try:
+                rango = leer_rango(self.headers.get("Range"), total)
+            except ValueError:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{total}")
+                self.send_header("Content-Length", "0")
+                return self.end_headers()
+            inicio, fin = rango or (0, total - 1)
+            self.send_response(206 if rango else 200)
+            self.send_header("Content-Type", tipo or "application/octet-stream")
+            self.send_header("Content-Disposition",
+                             f"{'inline' if tipo else 'attachment'}; filename*=UTF-8''{quote(ruta.name, safe='')}")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(fin - inicio + 1))
+            if rango:
+                self.send_header("Content-Range", f"bytes {inicio}-{fin}/{total}")
+            self.end_headers()
+            f.seek(inicio)
+            falta = fin - inicio + 1
+            while falta > 0 and (trozo := f.read(min(falta, 256 * 1024))):
+                self.wfile.write(trozo)
+                falta -= len(trozo)
 
     def do_HEAD(self):
         self.send_error(405)
 
+    def _viene_del_panel(self):
+        """Una página abierta en otra pestaña no puede dar órdenes al panel."""
+        host, origen = self.headers.get("Host", ""), self.headers.get("Origin")
+        return host_permitido(host) and (not origen or urlsplit(origen).netloc == host)
+
+    def do_PUT(self):
+        """Subida de un archivo: el cuerpo de la petición es el propio archivo."""
+        if not self._viene_del_panel():
+            return self._json({"error": "Petición no permitida."}, 403)
+        if not self._autorizado():
+            return self._json({"error": "Hace falta la clave."}, 401)
+        url = urlsplit(self.path)
+        if url.path != "/api/archivos/subir":
+            return self._json({"error": "No existe."}, 404)
+        datos = {clave: valores[0] for clave, valores in parse_qs(url.query).items()}
+        try:
+            largo = self.headers.get("Content-Length", "")
+            if not largo.isdecimal():
+                raise ValueError("Falta el tamaño del archivo.")
+            nombre = self.nube.subir(datos.get("ruta", ""), datos.get("nombre", ""), self.rfile, int(largo))
+            self._json({"ok": True, "nombre": nombre})
+        except ValueError as e:
+            self._json({"error": str(e)}, 400)
+        except FileNotFoundError:
+            self._json({"error": "Esa carpeta ya no existe."}, 404)
+        except (ConnectionError, TimeoutError):
+            self.close_connection = True  # el otro equipo se ha ido: no hay a quién contestar
+        except OSError as e:
+            self._json({"error": f"No se ha podido guardar: {e.strerror}"}, 500)
+
+    def _ordenar_archivos(self, datos):
+        accion, ruta = self.path.removeprefix("/api/archivos/"), datos.get("ruta", "")
+        try:
+            if accion == "carpeta":
+                self.nube.crear_carpeta(ruta, datos.get("nombre"))
+            elif accion == "mover":
+                self.nube.mover(ruta, datos.get("carpeta"), datos.get("nombre"))
+            elif accion == "borrar":
+                self.nube.borrar(ruta)
+            elif accion == "recuperar":
+                self.nube.recuperar(datos.get("id"))
+            elif accion == "vaciar-papelera":
+                self.nube.vaciar_papelera()
+            else:
+                return self._json({"error": "No existe."}, 404)
+            self._json({"ok": True})
+        except FileNotFoundError:
+            self._json({"error": "Ya no existe."}, 404)
+        except PermissionError:
+            self._json({"error": "Otro programa está usando ese archivo."}, 409)
+
     def do_POST(self):
-        host = self.headers.get("Host", "")
-        origen = self.headers.get("Origin")
-        # Una página abierta en otra pestaña no puede dar órdenes al panel.
-        if (not host_permitido(host) or (origen and urlsplit(origen).netloc != host)
-                or self.headers.get("Content-Type") != "application/json"):
+        if not self._viene_del_panel() or self.headers.get("Content-Type") != "application/json":
             return self._json({"error": "Petición no permitida."}, 403)
         try:
             largo = int(self.headers.get("Content-Length", 0))
@@ -482,6 +643,8 @@ class Peticion(SimpleHTTPRequestHandler):
             if self.path == "/api/red/escanear":
                 self.red.pedido.set()
                 return self._json({"ok": True})
+            if self.path.startswith("/api/archivos/"):
+                return self._ordenar_archivos(datos)
             mac = datos.get("mac")
             if not isinstance(mac, str) or not MAC_VALIDA.match(mac):
                 raise ValueError("La dirección MAC no es válida.")
@@ -506,12 +669,14 @@ def main():
     opciones = argparse.ArgumentParser(description="Panel de casa con vista de la red.")
     opciones.add_argument("--lan", action="store_true", help="permitir el acceso desde otros equipos de la red")
     opciones.add_argument("--puerto", type=int, default=8080)
+    opciones.add_argument("--nube", type=Path, default=RAIZ / "nube", metavar="CARPETA",
+                          help="dónde se guardan los archivos compartidos")
     args = opciones.parse_args()
 
     acceso = Acceso(f"http://{ip_local()}:{args.puerto}" if args.lan else None)
     red = Red()
-    servidor = ThreadingHTTPServer(("0.0.0.0" if args.lan else "127.0.0.1", args.puerto),
-                                   partial(Peticion, red=red, acceso=acceso))
+    servidor = ServidorDeCasa(("0.0.0.0" if args.lan else "127.0.0.1", args.puerto),
+                              partial(Peticion, red=red, acceso=acceso, nube=Nube(args.nube)), router=puerta_de_enlace())
     threading.Thread(target=red.bucle, daemon=True).start()
     print(f"Panel en http://localhost:{args.puerto}", flush=True)
     if args.lan:

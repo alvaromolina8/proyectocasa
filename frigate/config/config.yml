@@ -8,7 +8,7 @@ mqtt:
   host: 192.168.1.XXX          # ← IP del servidor (no "mosquitto": Frigate
   port: 1883                   #   está en red bridge, no ve ese nombre)
   user: casa
-  password: TU_CONTRASEÑA_MQTT
+  password: "{FRIGATE_MQTT_PASSWORD}"   # se pone en .env, nunca aquí
 
 # Detector de objetos (quién es una persona y quién no).
 # Con un Ryzen 5 de 4 núcleos, el detector "cpu" aguanta bien 2-3 cámaras
@@ -58,7 +58,7 @@ go2rtc:
     # ── Cámara comercial con RTSP (recomendada para vigilar de verdad) ──
     # Ejemplo TP-Link Tapo C110: activa "Cuenta de cámara" en la app.
     # entrada:
-    #   - rtsp://usuario:clave@192.168.1.60:554/stream1
+    #   - rtsp://usuario:{FRIGATE_RTSP_PASSWORD}@192.168.1.60:554/stream1
 
     # ── ESP32-CAM con ESPHome ──────────────────────────────────────────
     # Solo da MJPEG, así que hay que transcodificar a H.264 para grabar.
