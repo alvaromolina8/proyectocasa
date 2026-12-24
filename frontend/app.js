@@ -4,7 +4,7 @@ const navLinks = [...document.querySelectorAll("[data-view]")];
 
 const state = {
   view: "home",
-  theme: "light",
+  theme: localStorage.getItem("casa-tema") === "light" ? "light" : "dark",
   devices: {
     "salon-luz": true,
     "cocina-luz": false,
@@ -145,8 +145,47 @@ function showToast(message) {
   showToast.timeout = window.setTimeout(() => toast.classList.remove("is-visible"), 2600);
 }
 
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+// Funde el estado anterior con el nuevo donde el navegador lo permite.
+function withTransition(update) {
+  if (!document.startViewTransition || reducedMotion.matches || document.hidden) {
+    update();
+    return;
+  }
+  document.startViewTransition(update).ready.catch(() => {}); // interrumpida por otra
+}
+
+function applyTheme() {
+  document.body.classList.toggle("light-theme", state.theme === "light");
+  document.querySelector('meta[name="theme-color"]').content = state.theme === "light" ? "#e9f0ff" : "#050a18";
+  document.querySelector('[data-action="theme"]').setAttribute("aria-label", state.theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro");
+}
+
+const navIndicator = document.querySelector(".nav-indicator");
+
+function moveNavIndicator() {
+  const link = document.querySelector(".nav-link.is-active");
+  for (const [name, value] of [["x", link.offsetLeft], ["y", link.offsetTop], ["w", link.offsetWidth], ["h", link.offsetHeight]]) {
+    navIndicator.style.setProperty(`--${name}`, `${value}px`);
+  }
+}
+
+// Las animaciones de entrada solo se ven al cambiar de sección, no en cada refresco.
+function enterView() {
+  render();
+  window.scrollTo(0, 0);
+  for (const parent of new Set([...dashboard.querySelectorAll("article, button, .net-event, .security-event, .activity-item, .energy-row, .extra-device, .chart-bars span")].map((item) => item.parentElement))) {
+    [...parent.children].forEach((item, index) => item.style.setProperty("--i", index));
+  }
+  dashboard.classList.add("is-entering");
+  window.clearTimeout(enterView.timeout);
+  enterView.timeout = window.setTimeout(() => dashboard.classList.remove("is-entering"), 1300);
+}
+
 function render() {
   const page = views[state.view];
+  dashboard.classList.remove("is-entering");
   dashboard.innerHTML = page.render();
   document.querySelector("#breadcrumb-current").textContent = page.title;
   navLinks.forEach((link) => {
@@ -155,6 +194,7 @@ function render() {
     if (isActive) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
+  moveNavIndicator();
   dashboard.querySelectorAll("[data-clock]").forEach((clock) => {
     clock.textContent = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(new Date());
   });
@@ -174,7 +214,7 @@ document.addEventListener("click", (event) => {
 
   if (button.dataset.view && views[button.dataset.view]) {
     state.view = button.dataset.view;
-    render();
+    withTransition(enterView);
     return;
   }
 
@@ -183,13 +223,19 @@ document.addEventListener("click", (event) => {
       const device = button.dataset.device;
       state.devices[device] = !state.devices[device];
       render();
+      // El interruptor es un elemento nuevo: se parte del estado anterior para que se deslice.
+      const control = dashboard.querySelector(`[data-device="${device}"]`);
+      control.classList.toggle("is-on");
+      control.getBoundingClientRect();
+      control.classList.toggle("is-on");
+      control.focus({ preventScroll: true });
       showToast(`${button.getAttribute("aria-label").split(":")[0]} ${state.devices[device] ? "encendido" : "apagado"} (simulación)`);
       break;
     }
     case "theme":
       state.theme = state.theme === "light" ? "dark" : "light";
-      document.body.classList.toggle("dark-theme", state.theme === "dark");
-      button.setAttribute("aria-label", state.theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro");
+      localStorage.setItem("casa-tema", state.theme);
+      withTransition(applyTheme);
       break;
     case "notifications":
       showToast("No hay notificaciones nuevas.");
@@ -209,4 +255,7 @@ document.addEventListener("click", (event) => {
   }
 });
 
-render();
+applyTheme();
+enterView();
+window.requestAnimationFrame(() => navIndicator.classList.add("is-ready"));
+window.addEventListener("resize", moveNavIndicator);

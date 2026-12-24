@@ -119,7 +119,7 @@ function networkView() {
       <section class="panel">
         <div class="panel-heading"><h2>Dispositivos</h2><div class="net-filters" role="group" aria-label="Filtrar dispositivos">${Object.entries(filters).map(([id, [label]]) =>
           `<button type="button" data-action="net-filter" data-filter="${id}" aria-pressed="${network.filter === id}">${label}</button>`).join("")}</div></div>
-        <div class="net-list">${visible.map(networkRow).join("") || `<p class="net-empty">${devices.length ? "No hay ninguno en este filtro." : "Buscando dispositivos en la red…"}</p>`}</div>
+        <div class="net-list ${data.escaneando ? "is-scanning" : ""}">${visible.map(networkRow).join("") || `<p class="net-empty">${devices.length ? "No hay ninguno en este filtro." : "Buscando dispositivos en la red…"}</p>`}</div>
       </section>
       <div class="net-side">
         <section class="panel"><h2>Entradas y salidas</h2>${networkEvents(data)}</section>
