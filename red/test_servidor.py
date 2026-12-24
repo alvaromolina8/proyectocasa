@@ -6,7 +6,6 @@ import tempfile
 import threading
 import unittest
 from functools import partial
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
@@ -80,7 +79,7 @@ class WebTest(unittest.TestCase):
         self.addCleanup(carpeta.cleanup)
         red = servidor.Red(Path(carpeta.name) / "red.json")
         self.acceso = servidor.Acceso("http://10.0.0.2:8080", Path(carpeta.name) / "acceso.json")
-        self.web = ThreadingHTTPServer(("127.0.0.1", 0), partial(servidor.Peticion, red=red, acceso=self.acceso))
+        self.web = servidor.ServidorDeCasa(("127.0.0.1", 0), partial(servidor.Peticion, red=red, acceso=self.acceso))
         threading.Thread(target=self.web.serve_forever, daemon=True).start()
         self.addCleanup(self.web.server_close)
         self.addCleanup(self.web.shutdown)
@@ -102,6 +101,12 @@ class WebTest(unittest.TestCase):
         self.assertEqual(self.pedir("GET", "/")[0].status, 302)
         self.assertEqual(self.pedir("GET", "/app.js")[0].status, 302)
         self.assertEqual(self.pedir("GET", "/entrar.html")[0].status, 200)
+        for ruta in ("/entrar.html/../app.js", "/%61pp.js", "//app.js", "/entrar.html?/app.js", "/api/red?x=1"):
+            self.assertIn(self.pedir("GET", ruta)[0].status, (302, 401), ruta)
+        for ruta in ("editar", "olvidar", "despertar"):
+            self.assertEqual(self.pedir("POST", f"/api/red/{ruta}", {"mac": MOVIL})[0].status, 401)
+        for galleta in ("casa_sesion=", "casa_sesion=x", "otra=1"):
+            self.assertEqual(self.pedir("GET", "/api/red", Cookie=galleta)[0].status, 401)
         self.assertEqual(self.pedir("POST", "/api/red/escanear", {})[0].status, 401)
         self.assertEqual(self.pedir("POST", "/api/entrar", {"clave": "mala"})[0].status, 401)
 
@@ -131,6 +136,15 @@ class AuxiliaresTest(unittest.TestCase):
                  "192.168.1.7 dev eth0  FAILED\n"
                  "192.168.1.8 dev eth0 lladdr aa:bb:cc:dd:ee:ff STALE\n")
         self.assertEqual(servidor.leer_ip_neigh(texto), {"192.168.1.1": "4c:ab:f8:39:d2:70"})
+
+    def test_solo_admite_la_red_de_casa(self):
+        def pasa(cliente, mi_ip="192.168.1.35"):
+            return servidor.es_de_casa(cliente, mi_ip, "192.168.1.1")
+        self.assertTrue(pasa("192.168.1.42"))
+        self.assertTrue(pasa("127.0.0.1", "127.0.0.1"))
+        for cliente in ("8.8.8.8", "192.168.1.1", "192.168.2.5", "10.0.0.4", "100.64.0.9"):
+            self.assertFalse(pasa(cliente), cliente)
+        self.assertFalse(pasa("8.8.8.9", "8.8.8.8"))  # equipo conectado directamente a Internet
 
     def test_host_permitido(self):
         for host in ("localhost:8080", "192.168.1.35:8080", "127.0.0.1"):

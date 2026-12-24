@@ -52,6 +52,10 @@ services:
       - /etc/localtime:/etc/localtime:ro
     environment:
       - TZ=${TZ}
+      # Sin contraseña, cualquiera en la wifi podría leer sus secretos: si
+      # falta en .env, docker compose avisa y no arranca nada.
+      - ESPHOME_USERNAME=casa
+      - ESPHOME_PASSWORD=${ESPHOME_PASSWORD:?Falta ESPHOME_PASSWORD en .env}
 
   # ─── Grabación por movimiento + detección de personas ──────────────────
   # UI en https://<ip>:8971  (la primera vez imprime la contraseña de admin
@@ -78,11 +82,15 @@ services:
           size: 1000000000
     ports:
       - "8971:8971"            # interfaz web con login
-      - "8554:8554"            # RTSP re-servido (para VLC, el móvil, etc.)
+      # RTSP re-servido: da el vídeo sin contraseña, así que solo este equipo
+      - "127.0.0.1:8554:8554"
       - "8555:8555/tcp"        # WebRTC
       - "8555:8555/udp"
     environment:
       - TZ=${TZ}
+      # config.yml las usa como {FRIGATE_...}; así no acaban en git
+      - FRIGATE_MQTT_PASSWORD=${FRIGATE_MQTT_PASSWORD:-}
+      - FRIGATE_RTSP_PASSWORD=${FRIGATE_RTSP_PASSWORD:-}
 
   # ─── Voz a texto (local, sin nube) ─────────────────────────────────────
   whisper:
@@ -92,7 +100,9 @@ services:
     profiles: [voz, todo]
     command: --model ${WHISPER_MODEL} --language es --beam-size 1
     ports:
-      - "10300:10300"
+      # Solo este equipo: el servicio no pide contraseña. Home Assistant va en
+      # red "host", así que lo encuentra en 127.0.0.1.
+      - "127.0.0.1:10300:10300"
     volumes:
       - ./whisper/data:/data
       - /etc/localtime:/etc/localtime:ro
@@ -105,7 +115,7 @@ services:
     profiles: [voz, todo]
     command: --voice ${PIPER_VOICE}
     ports:
-      - "10200:10200"
+      - "127.0.0.1:10200:10200"   # solo este equipo, como whisper
     volumes:
       - ./piper/data:/data
       - /etc/localtime:/etc/localtime:ro
@@ -118,6 +128,6 @@ services:
     profiles: [voz, todo]
     command: --preload-model ok_nabu
     ports:
-      - "10400:10400"
+      - "127.0.0.1:10400:10400"   # solo este equipo, como whisper
     volumes:
       - /etc/localtime:/etc/localtime:ro

@@ -405,8 +405,32 @@ class Acceso:
         return bool(m) and secrets.compare_digest(m[1].encode(), self.sesion.encode())
 
 
+def es_de_casa(cliente, mi_ip, router):
+    """Solo admite equipos de la misma red local.
+
+    Si alguien abriera el puerto en el router, las visitas de Internet llegarían
+    con una IP pública o con la del propio router: se rechazan las dos.
+    """
+    if cliente == "127.0.0.1":
+        return True
+    red = ipaddress.ip_network(f"{mi_ip}/24", strict=False)
+    return red.is_private and ipaddress.ip_address(cliente) in red and cliente != router
+
+
+class ServidorDeCasa(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, *args, router=None, **kwargs):
+        self.router = router
+        super().__init__(*args, **kwargs)
+
+    def verify_request(self, peticion, cliente):
+        return es_de_casa(cliente[0], peticion.getsockname()[0], self.router)
+
+
 class Peticion(SimpleHTTPRequestHandler):
-    PUBLICOS = {"/entrar.html", "/manifest.webmanifest", "/icono.svg"}
+    timeout = 15  # corta las conexiones que se quedan abiertas sin decir nada
+    PUBLICOS = {"/entrar.html", "/entrar.js", "/manifest.webmanifest", "/icono.svg"}
 
     def __init__(self, *args, red, acceso, **kwargs):
         self.red = red
@@ -420,6 +444,10 @@ class Peticion(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", (
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"))
         super().end_headers()
 
     def _es_local(self):
@@ -510,8 +538,8 @@ def main():
 
     acceso = Acceso(f"http://{ip_local()}:{args.puerto}" if args.lan else None)
     red = Red()
-    servidor = ThreadingHTTPServer(("0.0.0.0" if args.lan else "127.0.0.1", args.puerto),
-                                   partial(Peticion, red=red, acceso=acceso))
+    servidor = ServidorDeCasa(("0.0.0.0" if args.lan else "127.0.0.1", args.puerto),
+                              partial(Peticion, red=red, acceso=acceso), router=puerta_de_enlace())
     threading.Thread(target=red.bucle, daemon=True).start()
     print(f"Panel en http://localhost:{args.puerto}", flush=True)
     if args.lan:

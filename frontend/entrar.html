@@ -6,6 +6,7 @@
     <title>Casa — Entrar</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icono.svg" type="image/svg+xml" />
+    <script src="./entrar.js" defer></script>
     <style>
       :root { color-scheme: light dark; font-family: "Segoe UI", system-ui, sans-serif; }
       body { display: grid; min-height: 100vh; margin: 0; place-items: center; background: light-dark(#f5f6f8, #171b20); color: light-dark(#252b36, #e7e9ec); }
@@ -29,23 +30,5 @@
       <button>Entrar</button>
       <p id="error" role="alert"></p>
     </form>
-    <script>
-      document.querySelector("form").addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const error = document.querySelector("#error");
-        error.textContent = "";
-        try {
-          const response = await fetch("/api/entrar", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ clave: document.querySelector("#clave").value }),
-          });
-          if (response.ok) location.replace("/");
-          else error.textContent = (await response.json()).error;
-        } catch {
-          error.textContent = "No hay conexión con el ordenador de casa.";
-        }
-      });
-    </script>
   </body>
 </html>
