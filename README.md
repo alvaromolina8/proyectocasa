@@ -174,11 +174,11 @@ móvil, a la tablet y al navegador del PC. No hay que programar nada.
 
 #### Prototipo web local
 
-Hay una primera versión de una interfaz web independiente en `frontend/`. La
-sección **Red** muestra datos reales de tu red de casa; las luces, cámaras,
+Hay una primera versión de una interfaz web independiente en `frontend/`. Las
+secciones **Red** y **Archivos** son reales; las luces, cámaras,
 sensores y consumos siguen siendo simulados hasta conectarlos a Home Assistant.
 
-Necesita Python 3.10 o posterior, sin instalar nada más. Desde la carpeta del
+Necesita Python 3.12 o posterior, sin instalar nada más. Desde la carpeta del
 proyecto, en PowerShell:
 
 ```powershell
@@ -210,6 +210,18 @@ guardan en `red/datos/`, fuera de git. El servidor solo contesta a equipos de tu
 misma red; para cambiar la clave, borra
 `red/datos/acceso.json` y reinicia. La conexión va sin cifrar: úsala solo en
 casa y no abras el puerto en el router (para entrar desde fuera, ver *Fase 6*).
+
+**Archivos** es una nube propia para pasar cosas entre tus equipos: subir,
+descargar, ver, renombrar, mover y borrar. Desde otro ordenador se abre igual que
+desde el móvil. Lo que subes queda en `nube/archivos/`, así que también puedes
+dejar cosas ahí con el Explorador de Windows. Nunca se sustituye un archivo que
+ya existe, y lo borrado va a la papelera hasta que la vacías.
+
+- Para guardarlo en otro sitio: `py red/servidor.py --lan --nube E:\MiNube`.
+- El panel solo alcanza esa carpeta, no el resto del disco.
+- `nube/` queda fuera de git. No es una copia de seguridad: si falla el disco, se
+  pierde lo que solo esté ahí.
+- Quien tenga la clave ve todos los archivos.
 
 Pruebas: `py -m unittest discover red`
 

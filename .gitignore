@@ -24,3 +24,6 @@ homeassistant/config/*
 # Dispositivos vistos en la red de casa
 red/datos/
 __pycache__/
+
+# Archivos personales de la nube de casa
+/nube/

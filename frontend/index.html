@@ -13,6 +13,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icono.svg" type="image/svg+xml" />
     <script src="./red.js" defer></script>
+    <script src="./archivos.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
   <body>
@@ -52,12 +53,16 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M6 12.8a9 9 0 0 1 12 0M9.3 16.5a4 4 0 0 1 5.4 0M12 20h.01" /></svg>
             <span>Red</span>
           </button>
+          <button class="nav-link" type="button" data-view="files">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 3h9v10H3z" /></svg>
+            <span>Archivos</span>
+          </button>
         </nav>
 
         <div class="sidebar-bottom">
           <div class="demo-note">
             <span class="demo-dot"></span>
-            <div><strong>Modo demostración</strong><span>Solo la red es real</span></div>
+            <div><strong>Modo demostración</strong><span>Red y archivos son reales</span></div>
           </div>
           <button class="profile-button" type="button" aria-label="Perfil de usuario">
             <span class="avatar">A</span>
@@ -84,6 +89,9 @@
         </header>
         <section id="dashboard" class="dashboard" aria-live="polite"></section>
         <dialog id="device-dialog" class="device-dialog" aria-labelledby="device-dialog-title"></dialog>
+        <dialog id="files-dialog" class="device-dialog" aria-labelledby="files-dialog-title"></dialog>
+        <input id="file-picker" type="file" multiple hidden />
+        <div id="upload-box" class="upload-box" role="status" hidden></div>
         <div id="toast" class="toast" role="status" aria-live="polite"></div>
       </main>
     </div>

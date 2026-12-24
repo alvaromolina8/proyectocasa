@@ -136,6 +136,7 @@ const views = {
   security: { title: "Seguridad", render: securityView },
   energy: { title: "Energía", render: energyView },
   network: { title: "Red", render: networkView },
+  files: { title: "Archivos", render: filesView },
 };
 
 function showToast(message) {
@@ -169,13 +170,14 @@ function moveNavIndicator() {
   for (const [name, value] of [["x", link.offsetLeft], ["y", link.offsetTop], ["w", link.offsetWidth], ["h", link.offsetHeight]]) {
     navIndicator.style.setProperty(`--${name}`, `${value}px`);
   }
+  link.parentElement.scrollLeft = link.offsetLeft - (link.parentElement.clientWidth - link.offsetWidth) / 2;
 }
 
 // Las animaciones de entrada solo se ven al cambiar de sección, no en cada refresco.
 function enterView() {
   render();
   window.scrollTo(0, 0);
-  for (const parent of new Set([...dashboard.querySelectorAll("article, button, .net-event, .security-event, .activity-item, .energy-row, .extra-device, .chart-bars span")].map((item) => item.parentElement))) {
+  for (const parent of new Set([...dashboard.querySelectorAll("article, button, .file-row, .net-event, .security-event, .activity-item, .energy-row, .extra-device, .chart-bars span")].map((item) => item.parentElement))) {
     [...parent.children].forEach((item, index) => item.style.setProperty("--i", index));
   }
   dashboard.classList.add("is-entering");
@@ -215,6 +217,7 @@ document.addEventListener("click", (event) => {
   if (button.dataset.view && views[button.dataset.view]) {
     state.view = button.dataset.view;
     withTransition(enterView);
+    if (state.view === "files") refreshFiles();
     return;
   }
 
@@ -251,6 +254,7 @@ document.addEventListener("click", (event) => {
       break;
     default:
       handleNetworkAction(button);
+      handleFilesAction(button);
       break;
   }
 });
