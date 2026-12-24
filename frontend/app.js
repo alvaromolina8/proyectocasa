@@ -135,6 +135,7 @@ const views = {
   rooms: { title: "Estancias", render: roomsView },
   security: { title: "Seguridad", render: securityView },
   energy: { title: "Energía", render: energyView },
+  network: { title: "Red", render: networkView },
 };
 
 function showToast(message) {
@@ -203,6 +204,7 @@ document.addEventListener("click", (event) => {
       showToast("El historial completo estará disponible al conectar Home Assistant.");
       break;
     default:
+      handleNetworkAction(button);
       break;
   }
 });

@@ -172,38 +172,46 @@ móvil, a la tablet y al navegador del PC. No hay que programar nada.
 
 #### Prototipo web local
 
-También hay una primera versión de una interfaz web independiente en
-`frontend/`. Sirve para probar el aspecto y la navegación antes de conectar
-dispositivos. Puedes abrir `frontend/index.html` directamente en el navegador
-o servirla en la red local para verla desde el móvil u otro ordenador.
+Hay una primera versión de una interfaz web independiente en `frontend/`. La
+sección **Red** muestra datos reales de tu red de casa; las luces, cámaras,
+sensores y consumos siguen siendo simulados hasta conectarlos a Home Assistant.
 
-En Windows, abre PowerShell en la carpeta `frontend` y ejecuta:
+Necesita Python 3.10 o posterior, sin instalar nada más. Desde la carpeta del
+proyecto, en PowerShell:
 
 ```powershell
-py -m http.server 8080 --bind 0.0.0.0
+py red/servidor.py --lan
 ```
 
-Si `py` no está disponible, instala Python 3 o usa el comando equivalente en
-Linux:
+En Linux es `python3 red/servidor.py --lan`. Deja la ventana abierta y entra en
+`http://localhost:8080`. Para parar el servidor, pulsa `Ctrl+C`.
 
-```bash
-python3 -m http.server 8080 --bind 0.0.0.0
-```
+**Desde el móvil**, conectado a la misma wifi, abre la dirección que sale en
+**Red → Verlo desde el móvil** y escribe la clave que aparece al lado (solo la
+primera vez). Con «Añadir a pantalla de inicio» en el navegador te queda como un
+icono más. Sin `--lan`, el panel solo se abre en el propio ordenador.
 
-Deja esa ventana abierta. En el móvil o portátil, conectado a la misma Wi-Fi,
-abre `http://<ip-de-este-ordenador>:8080`; la IP local se puede consultar con
-`ipconfig` en Windows o `hostname -I` en Linux. Si Windows pregunta por el
-cortafuegos, permite el acceso solo en redes privadas. Si no conecta, comprueba
-que ambos equipos estén en la misma red y que el router no tenga activado el
-aislamiento de clientes. Para parar el servidor, pulsa `Ctrl+C`.
+Qué hace la sección Red:
 
-Este servidor de prueba no tiene autenticación: úsalo solo en una red de
-confianza y no abras el puerto en el router hacia Internet.
+- Busca dispositivos cada minuto y avisa en el panel de los nuevos.
+- Permite ponerles nombre y tipo, marcarlos como conocidos u olvidarlos.
+- Guarda quién entra y sale, y comprueba si hay Internet.
+- Envía la señal de encendido (Wake-on-LAN) a equipos que la tengan activada.
 
-Este prototipo no controla dispositivos reales. Las luces, cámaras, sensores y
-consumos muestran datos simulados; sus controles solo cambian la vista en el
-navegador. El panel de Home Assistant descrito abajo sigue siendo la interfaz
-real del sistema. Más adelante se puede conectar el prototipo a Home Assistant.
+No puede bloquear dispositivos ni cambiar la wifi: eso se hace en el router. Los
+móviles duermen la wifi, así que un equipo no aparece como desconectado hasta
+que pasan cinco minutos sin responder.
+
+Si el móvil no conecta: comprueba que está en la misma wifi (no en la de
+invitados) y que el cortafuegos de Windows permite Python. La lista y la clave se
+guardan en `red/datos/`, fuera de git; para cambiar la clave, borra
+`red/datos/acceso.json` y reinicia. La conexión va sin cifrar: úsala solo en
+casa y no abras el puerto en el router (para entrar desde fuera, ver *Fase 6*).
+
+Pruebas: `py -m unittest discover red`
+
+El panel de Home Assistant descrito abajo sigue siendo la interfaz real del
+resto del sistema.
 
 Te he dejado un panel preparado en
 `homeassistant/config/dashboards/casa.yaml`, con tres pestañas —  Casa,
