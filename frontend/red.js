@@ -105,7 +105,10 @@ function networkView() {
   const { internetMs: latency, router, hora } = data.info;
 
   return `
-    ${heading(`<button class="net-button" type="button" data-action="net-scan" ${data.escaneando ? "disabled" : ""}>${data.escaneando ? "Buscando…" : "Buscar ahora"}</button>`)}
+    ${heading(`<div class="net-actions">
+      <button class="net-button" type="button" data-action="net-scan" ${data.escaneando ? "disabled" : ""}>${data.escaneando ? "Buscando…" : "Buscar ahora"}</button>
+      ${router ? `<a class="net-button is-primary" href="http://${escapeHtml(router)}/" target="_blank" rel="noreferrer">Configurar router</a>` : ""}
+    </div>`)}
     ${data.error ? `<p class="net-warning" role="alert">El último escaneo ha fallado: ${escapeHtml(data.error)}</p>` : ""}
     <div class="net-summary">
       <article class="panel"><p>Conectados</p><strong>${online}</strong><span>${devices.length} vistos en total</span></article>
@@ -121,7 +124,6 @@ function networkView() {
       <div class="net-side">
         <section class="panel"><h2>Entradas y salidas</h2>${networkEvents(data)}</section>
         ${networkMobile(data.movil)}
-        ${router ? `<section class="panel"><h2>Router</h2><p>Para cambiar la wifi o bloquear un equipo, entra en la configuración del router.</p><a class="net-button" href="http://${escapeHtml(router)}/" target="_blank" rel="noreferrer">Abrir el router</a></section>` : ""}
       </div>
     </div>`;
 }
